@@ -1,0 +1,802 @@
+<!DOCTYPE html>
+<html lang="zh-CN" class="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI 糖 Lab — 爆款标题实验室</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script>tailwind.config={darkMode:'class'}</script>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;600;700;900&family=Noto+Sans+SC:wght@300;400;500;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg-deep: #050508;
+    --bg-card: #0d0d14;
+    --border-card: rgba(255,255,255,0.06);
+    --neon-amber: #FFA833;
+    --neon-cyan: #00E5FF;
+    --text-primary: #F0E6D3;
+    --text-dim: #6B6560;
+    --radius: 16px;
+  }
+  * { box-sizing: border-box; }
+  body {
+    font-family: 'Noto Sans SC', sans-serif;
+    background: var(--bg-deep);
+    color: var(--text-primary);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+  /* Noise texture overlay */
+  body::before {
+    content: '';
+    position: fixed; inset: 0; z-index: 9999; pointer-events: none;
+    opacity: 0.03;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    background-size: 256px;
+  }
+  /* Grid overlay */
+  .grid-overlay {
+    position: fixed; inset: 0; z-index: 0; pointer-events: none;
+    background-image:
+      linear-gradient(rgba(255,255,255,0.015) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255,255,255,0.015) 1px, transparent 1px);
+    background-size: 60px 60px;
+  }
+
+  /* Energy core */
+  .core-wrapper { position: relative; width: 80px; height: 80px; margin: 0 auto 2rem; }
+  .core-outer {
+    width: 80px; height: 80px; border-radius: 50%;
+    background: radial-gradient(circle, rgba(255,168,51,0.3) 0%, rgba(255,168,51,0.05) 50%, transparent 70%);
+    animation: corePulse 2s ease-in-out infinite;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .core-inner {
+    width: 20px; height: 20px; border-radius: 50%;
+    background: var(--neon-amber);
+    box-shadow: 0 0 30px var(--neon-amber), 0 0 60px rgba(255,168,51,0.5), 0 0 100px rgba(255,168,51,0.2);
+    animation: coreGlow 1.5s ease-in-out infinite alternate;
+  }
+  @keyframes corePulse {
+    0%, 100% { transform: scale(1); opacity: 0.8; }
+    50% { transform: scale(1.15); opacity: 1; }
+  }
+  @keyframes coreGlow {
+    0% { box-shadow: 0 0 20px var(--neon-amber), 0 0 40px rgba(255,168,51,0.4); }
+    100% { box-shadow: 0 0 40px var(--neon-amber), 0 0 80px rgba(255,168,51,0.6), 0 0 120px rgba(255,168,51,0.2); }
+  }
+  .core-burst {
+    animation: coreBurst 0.6s ease-out forwards;
+  }
+  @keyframes coreBurst {
+    0% { transform: scale(1); opacity: 1; }
+    50% { transform: scale(3); opacity: 0.3; }
+    100% { transform: scale(5); opacity: 0; }
+  }
+
+  /* Input glow */
+  .input-glow {
+    background: rgba(255,255,255,0.03);
+    border: 1px solid rgba(255,255,255,0.08);
+    transition: all 0.3s ease;
+  }
+  .input-glow:focus {
+    outline: none;
+    border-color: var(--neon-amber);
+    box-shadow: 0 0 20px rgba(255,168,51,0.1), 0 0 0 1px rgba(255,168,51,0.2);
+  }
+
+  /* Generate button */
+  .btn-generate {
+    background: linear-gradient(135deg, rgba(255,168,51,0.15) 0%, rgba(255,168,51,0.05) 100%);
+    border: 1px solid rgba(255,168,51,0.3);
+    color: var(--neon-amber);
+    transition: all 0.3s ease;
+  }
+  .btn-generate:hover {
+    background: linear-gradient(135deg, rgba(255,168,51,0.25) 0%, rgba(255,168,51,0.1) 100%);
+    border-color: var(--neon-amber);
+    box-shadow: 0 0 30px rgba(255,168,51,0.15);
+  }
+  .btn-generate:active { transform: scale(0.97); }
+  .btn-generate.loading { pointer-events: none; opacity: 0.6; }
+
+  /* Select styling */
+  select.input-glow {
+    cursor: pointer;
+    appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%236B6560' fill='none' stroke-width='1.5'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 12px center;
+    padding-right: 2rem;
+  }
+
+  /* Result card */
+  .result-card {
+    background: var(--bg-card);
+    border: 1px solid var(--border-card);
+    border-left: 3px solid transparent;
+    border-radius: var(--radius);
+    transition: all 0.3s ease;
+    animation: cardIn 0.5s ease-out both;
+    position: relative;
+    overflow: hidden;
+  }
+  .result-card::after {
+    content: '';
+    position: absolute; inset: 0;
+    background: radial-gradient(ellipse at 0% 50%, var(--card-tint, transparent) 0%, transparent 70%);
+    opacity: 0; transition: opacity 0.3s;
+  }
+  .result-card:hover {
+    transform: translateY(-4px);
+    border-color: rgba(255,255,255,0.15);
+    box-shadow: 0 8px 40px rgba(0,0,0,0.4);
+  }
+  .result-card:hover::after { opacity: 0.5; }
+  @keyframes cardIn {
+    from { opacity: 0; transform: translateY(30px) scale(0.95); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+  }
+
+  /* Copy button */
+  .btn-copy {
+    background: rgba(255,255,255,0.03);
+    border: 1px solid rgba(255,255,255,0.08);
+    color: var(--text-dim);
+    transition: all 0.2s;
+    cursor: pointer;
+  }
+  .btn-copy:hover { background: rgba(255,255,255,0.06); color: #fff; border-color: rgba(255,255,255,0.2); }
+  .btn-copy.copied { background: rgba(16,185,129,0.15); border-color: #10B981; color: #10B981; }
+
+  /* Favorite star */
+  .btn-star { color: var(--text-dim); transition: all 0.2s; cursor: pointer; background: none; border: none; font-size: 1.1rem; }
+  .btn-star:hover { color: #FFD700; }
+  .btn-star.active { color: #FFD700; }
+
+  /* Slide panel */
+  .slide-panel {
+    position: fixed; top: 0; right: 0; width: 420px; max-width: 100vw; height: 100vh;
+    background: #0a0a10; border-left: 1px solid rgba(255,255,255,0.08);
+    z-index: 100; transform: translateX(100%); transition: transform 0.35s cubic-bezier(0.4,0,0.2,1);
+    overflow-y: auto; padding: 2rem;
+  }
+  .slide-panel.open { transform: translateX(0); }
+  .panel-backdrop {
+    position: fixed; inset: 0; z-index: 99;
+    background: rgba(0,0,0,0.6); opacity: 0; pointer-events: none; transition: opacity 0.3s;
+  }
+  .panel-backdrop.open { opacity: 1; pointer-events: auto; }
+
+  /* Toast */
+  .toast {
+    position: fixed; bottom: 2rem; left: 50%; transform: translateX(-50%) translateY(100px);
+    background: #111; border: 1px solid rgba(255,255,255,0.1);
+    color: #fff; padding: 0.75rem 1.5rem; border-radius: 50px; z-index: 200;
+    font-size: 0.85rem; transition: transform 0.3s cubic-bezier(0.4,0,0.2,1);
+    pointer-events: none;
+  }
+  .toast.show { transform: translateX(-50%) translateY(0); }
+
+  /* Scrollbar */
+  ::-webkit-scrollbar { width: 4px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.08); border-radius: 2px; }
+
+  /* JetBrains Mono for metadata */
+  .font-mono { font-family: 'JetBrains Mono', monospace; }
+
+  /* Tab for history/favorites */
+  .tab-btn {
+    background: none; border: none; color: var(--text-dim); cursor: pointer;
+    font-size: 0.85rem; padding: 0.5rem 1rem; border-radius: 50px; transition: all 0.2s;
+  }
+  .tab-btn.active { background: rgba(255,255,255,0.06); color: #fff; }
+</style>
+</head>
+<body>
+<div class="grid-overlay"></div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<!-- Panel Backdrop -->
+<div class="panel-backdrop" id="panelBackdrop" onclick="closePanel()"></div>
+
+<!-- History / Favorites Slide Panel -->
+<div class="slide-panel" id="slidePanel">
+  <div class="flex items-center justify-between mb-6">
+    <h2 class="text-lg font-semibold" style="font-family:'Noto Serif SC',serif">📋 记录</h2>
+    <button onclick="closePanel()" class="text-gray-500 hover:text-white text-xl leading-none">&times;</button>
+  </div>
+  <div class="flex gap-2 mb-4">
+    <button class="tab-btn active" onclick="switchPanelTab('history',this)">历史记录</button>
+    <button class="tab-btn" onclick="switchPanelTab('favorites',this)">收藏夹</button>
+  </div>
+  <div id="panelHistory" class="space-y-3"></div>
+  <div id="panelFavorites" class="space-y-3 hidden"></div>
+  <button id="btnClearHistory" onclick="clearHistory()" class="mt-4 w-full py-2 text-sm text-red-400/60 hover:text-red-400 border border-red-400/10 hover:border-red-400/30 rounded-lg transition-all">清空历史</button>
+  <button id="btnExportAll" onclick="exportAll()" class="mt-2 w-full py-2 text-sm border border-white/5 hover:border-white/15 rounded-lg transition-all text-gray-400 hover:text-white">导出全部记录 (TXT)</button>
+</div>
+
+<!-- Main Content -->
+<div class="relative z-10 max-w-5xl mx-auto px-4 sm:px-6 py-8">
+  <!-- Nav -->
+  <nav class="flex items-center justify-between mb-16">
+    <div class="flex items-center gap-3">
+      <span class="text-2xl">🧪</span>
+      <span class="text-xl font-bold tracking-wide" style="font-family:'Noto Serif SC',serif; color: var(--neon-amber);">AI 糖 Lab</span>
+    </div>
+    <div class="flex items-center gap-2 sm:gap-3">
+      <button onclick="openPanel('history')" class="text-sm px-3 py-1.5 rounded-full border border-white/5 hover:border-white/15 transition-all text-gray-400 hover:text-white flex items-center gap-1.5">
+        <span>📋</span><span class="hidden sm:inline">记录</span>
+      </button>
+      <button onclick="openPanel('favorites')" class="text-sm px-3 py-1.5 rounded-full border border-white/5 hover:border-white/15 transition-all text-gray-400 hover:text-white flex items-center gap-1.5">
+        <span>⭐</span><span class="hidden sm:inline">收藏</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- Hero -->
+  <section class="text-center mb-16">
+    <div class="core-wrapper" id="coreWrapper">
+      <div class="core-outer" id="coreOuter">
+        <div class="core-inner" id="coreInner"></div>
+      </div>
+    </div>
+    <h1 class="text-3xl sm:text-4xl font-bold mb-3 tracking-wide" style="font-family:'Noto Serif SC',serif">
+      爆款<span style="color:var(--neon-amber)">标题</span>实验室
+    </h1>
+    <p class="text-sm max-w-md mx-auto leading-relaxed" style="color:var(--text-dim)">
+      选择平台，输入主题，AI 以 10 种心理维度为你生成高点击率标题。<br>每一条都附带底层逻辑拆解。
+    </p>
+  </section>
+
+  <!-- Input -->
+  <section class="max-w-xl mx-auto mb-12">
+    <div class="flex flex-col sm:flex-row gap-3">
+      <select id="platformSelect" class="input-glow px-4 py-3 rounded-xl text-sm flex-shrink-0" style="color:var(--text-primary); background-color:rgba(255,255,255,0.02)">
+        <option value="全平台通用" style="background:#111">🌐 全平台通用</option>
+        <option value="小红书" style="background:#111">📕 小红书</option>
+        <option value="抖音" style="background:#111">🎵 抖音</option>
+        <option value="公众号" style="background:#111">📰 公众号</option>
+        <option value="知乎" style="background:#111">💡 知乎</option>
+        <option value="电商带货" style="background:#111">🛒 电商带货</option>
+        <option value="微博" style="background:#111">🔥 微博</option>
+      </select>
+      <input id="topicInput" class="input-glow flex-1 px-4 py-3 rounded-xl text-sm" style="color:var(--text-primary)" placeholder="输入主题关键词，如：护肤、副业、AI写作..." maxlength="30">
+      <button id="btnGenerate" onclick="generate()" class="btn-generate px-6 py-3 rounded-xl text-sm font-medium whitespace-nowrap flex items-center gap-2">
+        <span>🧪</span> 生成配方
+      </button>
+    </div>
+    <p class="text-xs mt-3 text-center" style="color:var(--text-dim)">输入主题后点击生成，或直接点「生成配方」随机探索</p>
+  </section>
+
+  <!-- Results -->
+  <section id="resultsSection" class="hidden">
+    <div class="flex items-center justify-between mb-6">
+      <h2 class="text-lg font-semibold flex items-center gap-2" style="font-family:'Noto Serif SC',serif">
+        <span>🧬</span> 生成结果
+        <span class="text-xs px-2 py-0.5 rounded-full" style="background:rgba(255,168,51,0.1); color:var(--neon-amber)" id="resultTopic"></span>
+      </h2>
+      <div class="flex gap-2">
+        <button onclick="exportResult('txt')" class="text-xs px-3 py-1.5 rounded-full border border-white/5 hover:border-white/15 transition-all text-gray-400 hover:text-white">导出 TXT</button>
+        <button onclick="exportResult('json')" class="text-xs px-3 py-1.5 rounded-full border border-white/5 hover:border-white/15 transition-all text-gray-400 hover:text-white">导出 JSON</button>
+      </div>
+    </div>
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-4" id="resultsGrid"></div>
+  </section>
+
+  <!-- Empty state hint -->
+  <div id="emptyHint" class="text-center py-16">
+    <div class="text-6xl mb-4 opacity-20">⚗️</div>
+    <p style="color:var(--text-dim)">输入主题，开始你的第一次爆款实验</p>
+  </div>
+</div>
+
+<script>
+// ── Template Engine ──
+const DIMENSIONS = [
+  {
+    id: 'benefit', label: '利益诱惑', icon: '🎯', color: '#FFD700',
+    desc: '直接抛出用户最想要的价值，让点击变成本能反应。',
+    patterns: [
+      '学会{topic}，普通人也能{benefit}',
+      '{topic}的真正价值，90%的人都低估了',
+      '搞懂{topic}，你的{aspect}直接开挂',
+      '别再错过{topic}：一个{adj}的{result}正在等你',
+      '解锁{topic}红利——{audience}的{benefit}密码',
+      '掌握{topic}，等于掌握了{result}的捷径',
+      '{topic}做对了，{benefit}自然就来了',
+    ]
+  },
+  {
+    id: 'contrast', label: '认知反差', icon: '💥', color: '#FF6B6B',
+    desc: '颠覆常识，制造"居然是这样"的冲击感，迫使大脑重新校准。',
+    patterns: [
+      '不要{topic}！你一直以来都做错了',
+      '关于{topic}，你深信不疑的{belief}其实是错的',
+      '{authority}不会告诉你：{topic}的真相是{reveal}',
+      '越{topic}越{opposite}？这个反直觉的现象你注意到了吗',
+      '停止{common_practice}！{topic}的正确打开方式居然是这样',
+      '我们都以为{topic}是{assumption}，直到{evidence}打脸',
+      '{topic}最大的谎言，骗了整整一代人',
+    ]
+  },
+  {
+    id: 'anxiety', label: '制造焦虑', icon: '⚠️', color: '#FF4757',
+    desc: '精准描述不行动的后果，让读者产生"不看不行的危机感"。',
+    patterns: [
+      '还在{topic}？{timeframe}后你就会{consequence}',
+      '{audience}都在偷偷{topic}，你再不开始就真的晚了',
+      '忽略{topic}的代价，比你想象的大得多',
+      '{percentage}%的{audience}正在被{topic}淘汰',
+      '不做{topic}的你，正在一点点{loss}',
+      '今天不{topic}，明天{consequence}的就是你',
+      '你的{topic}方式，正在毁掉你的{aspect}',
+    ]
+  },
+  {
+    id: 'story', label: '故事钩子', icon: '📖', color: '#A855F7',
+    desc: '用一句话开启一个极具张力的悬念故事，让大脑无法抗拒。',
+    patterns: [
+      '{time}，我{action}，结果{outcome}',
+      '那个人均{status}的{person}，靠{topic}实现了{transformation}',
+      '{location}的{moment}，我发现了{topic}最深的秘密',
+      '从{low_point}到{high_point}，我只做对了一件事：{topic}',
+      '{number}年前，有人告诉我{topic}的真相，我没信',
+      '那天{scene}，{person}对我说了一句话，彻底改变了我的{topic}认知',
+      '所有人都不看好我{topic}，直到{reveal}',
+    ]
+  },
+  {
+    id: 'data', label: '大数据背书', icon: '📊', color: '#3B82F6',
+    desc: '利用"99%的人不知道"或权威数据开场，用数字建立可信度。',
+    patterns: [
+      '研究了{number}个{topic}案例后，我发现了{insight}',
+      '99%的人不知道的{topic}真相：{reveal}',
+      '{number}个{topic}高手的共同点，只有这一个',
+      '大数据告诉你：{topic}的真正赢家都在做{behavior}',
+      '关于{topic}，这组数据让所有{audience}沉默了',
+      '花了{amount}小时研究{topic}，浓缩成这{number}条结论',
+      '{topic}行业报告揭秘：{percentage}%的增长来自{source}',
+    ]
+  },
+  {
+    id: 'resonance', label: '扎心共鸣', icon: '💔', color: '#EC4899',
+    desc: '精准还原深夜破防的真实场景，让读者觉得"这不就是我吗？"',
+    patterns: [
+      '凌晨{time}，{scene}，我突然懂了{topic}的意义',
+      '每⼀个{audience}心里，都藏着一个关于{topic}的痛',
+      '那个{topic}到{emotion}的夜晚，只有{audience}才懂',
+      '{adjective}的外表下，藏着{topic}带来的{emotion}',
+      '你{topic}的样子，像极了当年的我',
+      '压垮{audience}的，从来不是{big_thing}，而是{topic}这件小事',
+      '深夜{action}的你，其实只是在逃避{topic}',
+    ]
+  },
+  {
+    id: 'sharp', label: '毒舌犀利', icon: '🗡️', color: '#F59E0B',
+    desc: '一针见血说出别人不敢说的真话，用犀利制造传播力。',
+    patterns: [
+      '别再用{method}了，你的{topic}根本就是在浪费时间',
+      '{topic}圈最大的笑话：{misconception}',
+      '说实话，大多数{audience}的{topic}水平还不如一个{comparison}',
+      '那些教人{topic}的博主，自己都没搞明白{core}',
+      '你的{topic}为什么一直没起色？因为你在{error}',
+      '醒醒吧，{topic}不是靠{myth}就能成的',
+      '{topic}这条路，{percentage}%的人从一开始就走错了',
+    ]
+  },
+  {
+    id: 'guide', label: '保姆级攻略', icon: '📝', color: '#10B981',
+    desc: '给人一种"只要看这一篇就够了"的确定感，降低决策成本。',
+    patterns: [
+      '{topic}终极指南：从入门到精通，一篇就够了',
+      '手把手教你{topic}，{beginner}也能{result}',
+      '{topic}全流程拆解：{number}个步骤搞定所有问题',
+      '关于{topic}的一切，这篇文章给你讲透',
+      '{topic}最全避坑指南：{number}个雷区千万别踩',
+      '从0到1学会{topic}，看这一篇就够了（附{bonus}）',
+      '{topic}的{number}个核心方法，一次全部告诉你',
+    ]
+  },
+  {
+    id: 'secret', label: '秘密揭露', icon: '🔮', color: '#6366F1',
+    desc: '带入"行业内幕"、"不外传的潜规则"，激发窥探欲。',
+    patterns: [
+      '{industry}内部不会告诉你的{topic}潜规则',
+      '{topic}行业最想掩盖的秘密：{reveal}',
+      '做了{number}年{topic}，今天说点不能说的',
+      '那些{topic}大佬永远不会告诉你的{number}个真相',
+      '揭开{topic}的黑箱：{reveal}才是真正的关键',
+      '外界不知道的{topic}内幕：{insider}亲述',
+      '{topic}的隐藏玩法，只有{insider_group}才知道',
+    ]
+  },
+  {
+    id: 'golden', label: '黄金金句', icon: '✨', color: '#E2E8F0',
+    desc: '用极高维度的文学性或哲学感瞬间击穿心脏，让人忍不住转发。',
+    patterns: [
+      '{topic}不是{definition}，而是{philosophy}',
+      '真正的{topic}，是{insight}',
+      '所有关于{topic}的道理，都不及{experience}来得深刻',
+      '{topic}的最高境界，是{state}',
+      '当{condition}，{topic}就成了一种{essence}',
+      '世界上只有两种人：{topic}的人，和不{topic}的人',
+      '{topic}教会我的不是{skill}，而是{wisdom}',
+    ]
+  },
+];
+
+// ── Slot fillers ──
+const SLOTS = {
+  benefit: ['月入过万','弯道超车','逆袭翻身','轻松拿结果','人生开挂','实现自由'],
+  result: ['爆发式增长','质的飞跃','全新人生','理想状态','梦中情活'],
+  aspect: ['效率','认知','收入','能力','格局','思维方式'],
+  audience: ['普通人','打工人','宝妈','大学生','职场人','自由职业者','新手'],
+  adj: ['惊艳','不可思议','令人羡慕','超乎想象'],
+  belief: ['常识','认知','方法论','所谓经验'],
+  authority: ['行业大佬','资深从业者','真正的高手','过来人'],
+  reveal: ['信息差','认知鸿沟','底层逻辑','未被公开的规则'],
+  opposite: ['越努力越失败','越省钱越穷','越忙越迷茫'],
+  common_practice: ['盲目跟风','人云亦云','无效努力','原地踏步'],
+  assumption: ['天赋决定的','靠运气的','高不可攀的','需要很多钱的'],
+  evidence: ['真相浮出水面','数据摆在眼前','现实狠狠打脸'],
+  consequence: ['后悔莫及','被人甩在后面','付出双倍代价','错失良机'],
+  loss: ['失去竞争力','被时代抛弃','消耗自己','贬值'],
+  time: ['去年夏天','三年前的那个晚上','那天下午','凌晨三点','某个周末'],
+  action: ['做了一个决定','赌了一把','试了一个方法','咬牙坚持了三个月'],
+  outcome: ['一切都变了','人生转了个弯','所有人都不敢相信','世界都亮了'],
+  time: ['去年夏天','三年前的那个晚上','那天下午','凌晨三点','某个周末'],
+  status: ['普普通通','默默无闻','曾经摆烂','差点放弃'],
+  person: ['同事','朋友','前领导','那位前辈','楼下阿姨'],
+  transformation: ['逆袭','翻盘','年入百万','财富自由','全网爆火'],
+  location: ['在出租屋里','在凌晨的办公室','在医院的走廊','在回家的地铁上'],
+  moment: ['那一瞬间','崩溃大哭的那一刻','收到短信的时候','看着镜子里的自己'],
+  low_point: ['被裁员','身无分文','众叛亲离','自我怀疑'],
+  high_point: ['月入六位数','被全网认识','成为行业标杆','完全掌控人生'],
+  scene: ['刷到一条视频','翻到一篇文章','听到一段对话','看到一张照片'],
+  number: ['100','500','1000','300','50','200'],
+  insight: ['一个惊人的规律','那条颠扑不破的真理','所有赢家的共同点'],
+  amount: ['100小时','三个月','整整一周','48小时','30天'],
+  percentage: ['87','93','76','99','81'],
+  source: ['这个细节','认知升级','信息优势','执行力的差距'],
+  emotion: ['崩溃','绝望','怀疑人生','偷偷流泪','深夜emo'],
+  big_thing: ['裁员','分手','亏钱','生病'],
+  method: ['老一套','自以为是的方法','别人教你的套路','那些过时的经验'],
+  misconception: ['努力就能成功','内容为王','坚持就有回报'],
+  comparison: ['刚入行的萌新','兼职的大学生','村口大妈'],
+  core: ['本质是什么','用户在想什么','真正值钱的是什么'],
+  error: ['自我感动','无效重复','用战术勤奋掩盖战略懒惰'],
+  myth: ['烧钱','拼资源','熬时间','抄爆款'],
+  beginner: ['零基础小白','从来没碰过的人','完全不懂的新手'],
+  bonus: ['实操模板','检查清单','速查手册','案例库'],
+  industry: ['头部MCN','品牌方','平台运营','资本方','供应链'],
+  insider: ['离职高管','前员工','内测用户','知情人士'],
+  insider_group: ['第一批内测用户','头部玩家圈子','核心付费社群'],
+  definition: ['一种技能','一个行业','一门学问','一份工作'],
+  philosophy: ['一种生活方式','对待世界的态度','与自我和解的过程','忠于内心的选择'],
+  experience: ['亲身经历一次','深夜痛哭过','狠狠摔过一跤','真正做成过一次'],
+  state: ['忘记技巧','回归本心','无招胜有招','从容不迫'],
+  condition: ['你不再焦虑的时候','你敢于失去的时候','你与自己和解那天'],
+  essence: ['信仰','本能','呼吸','习惯了'],
+  skill: ['技巧','方法论','捷径','套路'],
+  wisdom: ['与自己和解','看透本质','回归简单','放下的勇气'],
+  timeframe: ['三个月后','半年后','一年后','明年这个时候'],
+};
+
+// Platform tone modifiers
+const PLATFORM_MOD = {
+  '全平台通用': { emoji: true, prefix: '', suffix: '' },
+  '小红书': { emoji: true, prefix: '✨', suffix: '🔥建议收藏' },
+  '抖音': { emoji: true, prefix: '！', suffix: '#{topic} #干货' },
+  '公众号': { emoji: false, prefix: '', suffix: '（深度好文）' },
+  '知乎': { emoji: false, prefix: '请问：', suffix: '？' },
+  '电商带货': { emoji: true, prefix: '🔥', suffix: '限时福利！' },
+  '微博': { emoji: true, prefix: '', suffix: '👇转给需要的人' },
+};
+
+// ── State ──
+let currentResults = [];
+let history = JSON.parse(localStorage.getItem('aitang_history') || '[]');
+let favorites = JSON.parse(localStorage.getItem('aitang_favorites') || '[]');
+let currentPanelTab = 'history';
+
+// ── Core Functions ──
+function pick(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
+
+function fillSlots(template, topic) {
+  return template.replace(/\{(\w+)\}/g, (_, key) => {
+    if (key === 'topic') return topic;
+    if (SLOTS[key]) return pick(SLOTS[key]);
+    return `[${key}]`;
+  });
+}
+
+function generateTitle(dim, topic, platform) {
+  const pattern = pick(dim.patterns);
+  let title = fillSlots(pattern, topic);
+  const mod = PLATFORM_MOD[platform] || PLATFORM_MOD['全平台通用'];
+  if (mod.prefix) title = mod.prefix + ' ' + title;
+  if (mod.suffix) title = title + ' ' + mod.suffix.replace('{topic}', topic);
+  return title.trim();
+}
+
+function generate() {
+  const topic = document.getElementById('topicInput').value.trim() || pick(['副业赚钱','护肤变美','AI写作','个人成长','自媒体运营','时间管理','理财投资']);
+  const platform = document.getElementById('platformSelect').value;
+  if (!document.getElementById('topicInput').value.trim()) {
+    document.getElementById('topicInput').value = topic;
+  }
+
+  // Burst animation
+  const coreOuter = document.getElementById('coreOuter');
+  coreOuter.classList.remove('core-burst');
+  void coreOuter.offsetWidth;
+  coreOuter.classList.add('core-burst');
+
+  const btn = document.getElementById('btnGenerate');
+  btn.classList.add('loading');
+  btn.innerHTML = '<span>⚗️</span> 生成中...';
+
+  setTimeout(() => {
+    currentResults = DIMENSIONS.map(dim => ({
+      ...dim,
+      title: generateTitle(dim, topic, platform),
+      topic, platform, time: Date.now(),
+      id: Date.now() + '_' + Math.random().toString(36).slice(2,8),
+    }));
+
+    // Save to history
+    history.unshift({
+      topic, platform, time: Date.now(),
+      titles: currentResults.map(r => ({ label: r.label, title: r.title, desc: r.desc, color: r.color, icon: r.icon })),
+      id: Date.now().toString(36),
+    });
+    if (history.length > 50) history.length = 50;
+    localStorage.setItem('aitang_history', JSON.stringify(history));
+
+    renderResults();
+    btn.classList.remove('loading');
+    btn.innerHTML = '<span>🧪</span> 生成配方';
+
+    document.getElementById('emptyHint').classList.add('hidden');
+    document.getElementById('resultsSection').classList.remove('hidden');
+    document.getElementById('resultsSection').scrollIntoView({ behavior: 'smooth' });
+  }, 600);
+}
+
+function renderResults() {
+  const grid = document.getElementById('resultsGrid');
+  document.getElementById('resultTopic').textContent = currentResults[0]?.topic || '';
+
+  grid.innerHTML = '';
+  currentResults.forEach((r, i) => {
+    const isFav = favorites.some(f => f.title === r.title);
+    const card = document.createElement('div');
+    card.className = 'result-card p-5';
+    card.style.setProperty('--card-tint', r.color + '20');
+    card.style.borderLeftColor = r.color;
+    card.style.animationDelay = i * 0.07 + 's';
+
+    card.innerHTML = `
+      <div class="flex items-start justify-between gap-3 mb-2">
+        <div class="flex items-center gap-2">
+          <span class="text-xs px-2 py-0.5 rounded-full font-mono" style="background:${r.color}15; color:${r.color}">${r.icon} ${r.label}</span>
+        </div>
+        <div class="flex items-center gap-1 flex-shrink-0">
+          <button class="btn-star ${isFav ? 'active' : ''}" onclick="event.stopPropagation();toggleFav('${r.id}', this)" title="收藏">${isFav ? '★' : '☆'}</button>
+          <button class="btn-copy text-xs px-2.5 py-1 rounded-full flex items-center gap-1" onclick="event.stopPropagation();copyTitle('${r.id}', this)">📋 复制</button>
+        </div>
+      </div>
+      <p class="text-base sm:text-lg font-semibold leading-relaxed mb-3" style="font-family:'Noto Serif SC',serif">${escapeHtml(r.title)}</p>
+      <p class="text-xs leading-relaxed font-mono" style="color:var(--text-dim)">【底层心理逻辑】${r.desc}</p>
+    `;
+    grid.appendChild(card);
+  });
+}
+
+// ── Copy ──
+function copyTitle(id, btn) {
+  const r = currentResults.find(r => r.id === id);
+  if (!r) return;
+  navigator.clipboard.writeText(r.title).then(() => {
+    const origHTML = btn.innerHTML;
+    btn.innerHTML = '✓ 已复制';
+    btn.classList.add('copied');
+    setTimeout(() => {
+      btn.innerHTML = origHTML;
+      btn.classList.remove('copied');
+    }, 1500);
+    showToast('✅ 已复制到剪贴板');
+  });
+}
+
+// ── Favorites ──
+function toggleFav(id, starBtn) {
+  const r = currentResults.find(r => r.id === id);
+  if (!r) return;
+  const idx = favorites.findIndex(f => f.title === r.title);
+  if (idx >= 0) {
+    favorites.splice(idx, 1);
+    starBtn.textContent = '☆';
+    starBtn.classList.remove('active');
+    showToast('已取消收藏');
+  } else {
+    favorites.unshift({ ...r, time: Date.now() });
+    starBtn.textContent = '★';
+    starBtn.classList.add('active');
+    showToast('⭐ 已加入收藏');
+  }
+  localStorage.setItem('aitang_favorites', JSON.stringify(favorites));
+}
+
+// ── Panel ──
+function openPanel(tab) {
+  currentPanelTab = tab;
+  document.getElementById('slidePanel').classList.add('open');
+  document.getElementById('panelBackdrop').classList.add('open');
+  renderPanel();
+}
+
+function closePanel() {
+  document.getElementById('slidePanel').classList.remove('open');
+  document.getElementById('panelBackdrop').classList.remove('open');
+}
+
+function switchPanelTab(tab, btn) {
+  currentPanelTab = tab;
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  renderPanel();
+}
+
+function renderPanel() {
+  const historyDiv = document.getElementById('panelHistory');
+  const favDiv = document.getElementById('panelFavorites');
+  const clearBtn = document.getElementById('btnClearHistory');
+  const exportBtn = document.getElementById('btnExportAll');
+
+  if (currentPanelTab === 'history') {
+    historyDiv.classList.remove('hidden');
+    favDiv.classList.add('hidden');
+    clearBtn.classList.remove('hidden');
+    exportBtn.classList.remove('hidden');
+
+    if (history.length === 0) {
+      historyDiv.innerHTML = '<p class="text-sm text-center py-8" style="color:var(--text-dim)">暂无历史记录</p>';
+    } else {
+      historyDiv.innerHTML = history.slice(0, 30).map((h, hi) => `
+        <div class="p-3 rounded-xl cursor-pointer hover:bg-white/[0.02] transition-all border border-white/[0.04]" onclick="loadHistory('${h.id}')">
+          <div class="flex items-center justify-between mb-1">
+            <span class="text-xs px-2 py-0.5 rounded-full" style="background:rgba(255,168,51,0.1); color:var(--neon-amber)">${escapeHtml(h.topic)}</span>
+            <span class="text-xs font-mono" style="color:var(--text-dim)">${new Date(h.time).toLocaleString('zh-CN')}</span>
+          </div>
+          <div class="text-xs" style="color:var(--text-dim)">${h.platform} · ${h.titles.length}条标题</div>
+        </div>
+      `).join('');
+    }
+  } else {
+    historyDiv.classList.add('hidden');
+    favDiv.classList.remove('hidden');
+    clearBtn.classList.add('hidden');
+    exportBtn.classList.add('hidden');
+
+    if (favorites.length === 0) {
+      favDiv.innerHTML = '<p class="text-sm text-center py-8" style="color:var(--text-dim)">暂无收藏</p>';
+    } else {
+      favDiv.innerHTML = favorites.map(f => `
+        <div class="p-3 rounded-xl border border-white/[0.04]" style="border-left: 3px solid ${f.color || '#FFA833'}">
+          <div class="flex items-center justify-between mb-1">
+            <span class="text-xs px-2 py-0.5 rounded-full font-mono" style="background:${f.color || '#FFA833'}15; color:${f.color || '#FFA833'}">${f.icon} ${f.label}</span>
+            <button class="btn-copy text-xs px-2 py-0.5 rounded-full flex items-center gap-1" onclick="copyFav('${f.title}', this)">📋</button>
+          </div>
+          <p class="text-sm font-medium mt-1">${escapeHtml(f.title)}</p>
+          <p class="text-xs mt-1 font-mono" style="color:var(--text-dim)">【逻辑】${f.desc}</p>
+        </div>
+      `).join('');
+    }
+  }
+}
+
+function loadHistory(id) {
+  const h = history.find(h => h.id === id);
+  if (!h) return;
+  currentResults = h.titles.map((t, i) => ({
+    ...t,
+    id: Date.now() + '_' + i + '_' + Math.random().toString(36).slice(2,6),
+    topic: h.topic, platform: h.platform,
+    time: h.time,
+  }));
+  document.getElementById('topicInput').value = h.topic;
+  document.getElementById('platformSelect').value = h.platform;
+  renderResults();
+  document.getElementById('emptyHint').classList.add('hidden');
+  document.getElementById('resultsSection').classList.remove('hidden');
+  closePanel();
+  document.getElementById('resultsSection').scrollIntoView({ behavior: 'smooth' });
+}
+
+function copyFav(title, btn) {
+  navigator.clipboard.writeText(title).then(() => {
+    btn.textContent = '✓';
+    setTimeout(() => { btn.textContent = '📋'; }, 1500);
+    showToast('✅ 已复制');
+  });
+}
+
+function clearHistory() {
+  if (confirm('确定清空所有历史记录？')) {
+    history = [];
+    localStorage.setItem('aitang_history', JSON.stringify(history));
+    renderPanel();
+    showToast('历史已清空');
+  }
+}
+
+// ── Export ──
+function exportResult(format) {
+  if (currentResults.length === 0) { showToast('⚠️ 暂无结果可导出'); return; }
+  const topic = currentResults[0]?.topic || '未命名';
+  if (format === 'json') {
+    const blob = new Blob([JSON.stringify(currentResults.map(r => ({ label: r.label, title: r.title, desc: r.desc })), null, 2)], { type: 'application/json' });
+    downloadBlob(blob, `爆款标题_${topic}.json`);
+  } else {
+    const txt = currentResults.map(r => `【${r.label}】\n${r.title}\n→ ${r.desc}\n`).join('\n');
+    const blob = new Blob([`AI 糖 Lab · ${topic} 爆款标题\n\n${txt}`], { type: 'text/plain' });
+    downloadBlob(blob, `爆款标题_${topic}.txt`);
+  }
+  showToast('📥 导出完成');
+}
+
+function exportAll() {
+  if (history.length === 0) { showToast('⚠️ 暂无记录可导出'); return; }
+  let txt = 'AI 糖 Lab · 全部历史记录\n\n';
+  history.forEach((h, i) => {
+    txt += `#${i + 1} ${h.topic} (${h.platform}) · ${new Date(h.time).toLocaleString('zh-CN')}\n`;
+    h.titles.forEach(t => { txt += `  【${t.label}】${t.title}\n    → ${t.desc}\n`; });
+    txt += '\n';
+  });
+  const blob = new Blob([txt], { type: 'text/plain' });
+  downloadBlob(blob, `AI糖Lab_全部记录_${new Date().toISOString().slice(0,10)}.txt`);
+  showToast('📥 全部记录已导出');
+}
+
+function downloadBlob(blob, filename) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+
+// ── Toast ──
+let toastTimer;
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 2000);
+}
+
+// ── Escape HTML ──
+function escapeHtml(s) {
+  const d = document.createElement('div');
+  d.textContent = s;
+  return d.innerHTML;
+}
+
+// ── Keyboard shortcut ──
+document.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && document.activeElement === document.getElementById('topicInput')) {
+    e.preventDefault();
+    generate();
+  }
+  if (e.key === 'Escape') closePanel();
+});
+</script>
+</body>
+</html>
